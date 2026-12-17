@@ -1,13 +1,12 @@
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createSolanaRpc } from "@solana/kit";
-// In your application, import these from @archliquid/sdk instead.
-import { OwnedSdkError, readOwnedGraduationReceipt } from "../src/index.js";
+import { OwnedSdkError, readOwnedGraduationReceipt } from "@archliquid/sdk";
 
-const usage = "Usage: node --import tsx examples/graduation-receipt.ts --devnet <transaction-signature> [expected-base-mint]";
+const usage = "Usage: node examples/graduation-receipt.mjs --devnet <transaction-signature> [expected-base-mint]";
 
 // A demonstration with an opt-in public Devnet read. No account, API key, or signing.
-export async function runGraduationReceiptExample(args: readonly string[]): Promise<number> {
+export async function runGraduationReceiptExample(args) {
   if (args.length === 1 && args[0] === "--help") {
     console.log(usage);
     return 0;

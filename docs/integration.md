@@ -288,7 +288,11 @@ covers Curve/Swap events; locker event decoding is not included.
 Use the dependency-injected `readOwnedGraduationReceipt(rpc, signature, { expectedBaseMint })` when an agent needs to tell a launch operator whether one supplied **Solana Devnet** transaction graduated an ArchCurve into its canonical ArchSwap pool. For a known public Devnet signature, the source checkout includes an opt-in example:
 
 ```sh
-node --import tsx examples/graduation-receipt.ts --devnet <transaction-signature> [expected-base-mint]
+# From the SDK source checkout, build first with npm run build:
+node examples/graduation-receipt.mjs --devnet <transaction-signature> [expected-base-mint]
+
+# From an approved tarball consumer; no TypeScript loader is needed:
+node node_modules/@archliquid/sdk/examples/graduation-receipt.mjs --devnet <transaction-signature> [expected-base-mint]
 ```
 
 The reader checks the supported cluster genesis, requests one transaction at
@@ -304,6 +308,9 @@ A trusted response is required; this is not independent verification of consensu
 bytecode, liquidity balances, custody, lock state or a token replacement.
 The example does not find candidate transactions, sign, submit or store anything.
 The deterministic tests use synthetic RPC data, not live transaction evidence.
+After populating the dependency cache with `npm ci`, run
+`npm run check:package -- --offline` to install the actual tarball and test its
+CLI with outbound RPC blocked by the fixture. This is not package publication.
 
 ## Serialize data without creating authorization
 

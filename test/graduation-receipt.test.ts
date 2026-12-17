@@ -1,8 +1,6 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
 import { setTimeout as sleep } from "node:timers/promises";
 import test from "node:test";
-import { fileURLToPath } from "node:url";
 import {
   address, createSolanaRpcFromTransport, getAddressEncoder, getBase58Decoder,
   type Address, type RpcTransport,
@@ -175,21 +173,4 @@ test("malformed caller input does not contact RPC", async () => {
   await assert.rejects(readOwnedGraduationReceipt(rpc, signature, { expectedBaseMint: "123" }), { code: "invalid_input" });
   await assert.rejects(readOwnedGraduationReceipt(rpc, signature, { timeoutMs: 31_000 }), { code: "invalid_input" });
   assert.equal(calls.length, 0);
-});
-
-test("example entry point is opt-in and identifies Devnet without manufacturing a receipt", () => {
-  const command = fileURLToPath(new URL("../examples/graduation-receipt.ts", import.meta.url));
-  const run = (...args: string[]) => spawnSync(process.execPath, ["--import", "tsx", command, ...args], {
-    encoding: "utf8", windowsHide: true, timeout: 10_000,
-  });
-  const help = run("--help");
-  assert.equal(help.status, 0, help.stderr);
-  assert.match(help.stdout, /--devnet <transaction-signature>/);
-  const missing = run();
-  assert.equal(missing.status, 1, missing.stderr);
-  assert.equal(missing.stdout, "");
-  const invalid = run("--devnet", "not-a-signature");
-  assert.equal(invalid.status, 1, invalid.stderr);
-  assert.equal(invalid.stdout, "");
-  assert.match(invalid.stderr, /valid transaction signature/);
 });
