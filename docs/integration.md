@@ -310,7 +310,10 @@ pair. It independently derives the expected curve, pool and LP mint addresses.
 It returns exact base-unit strings, the observed slot and decoder event indices.
 `not_graduation` means a complete, decoded result did not contain either event;
 missing history, partial evidence and unsupported transaction versions are
-`unavailable`, not proof a launch did not graduate. Only legacy and v0 are
+`unavailable`, not proof a launch did not graduate. An unknown event from a
+successful Curve or Swap invocation makes the evidence incomplete even if a
+valid pair is also present. Foreign programs and rolled-back invocations do
+not count. The general event decoder still skips unknown kinds. Only legacy and v0 are
 supported. The evidence label `rpc-reported-finalized` names the trust boundary.
 A trusted response is required; this is not independent verification of consensus,
 bytecode, liquidity balances, custody, lock state or a token replacement.

@@ -10,7 +10,10 @@ export * from "./legacy-token-accounts.js";
 export * from "./locker.js";
 export * from "./owned-market-quotes.js";
 export * from "./owned-program-accounts.js";
-export * from "./owned-program-events.js";
+export type * from "./owned-program-events.js";
+export {
+  OWNED_EVENT_DISCRIMINATORS, assertCanonicalMigrationEventPair, decodeOwnedProgramEvents, decodeOwnedTransactionEvents,
+} from "./owned-program-events.js";
 export * from "./owned-program-instructions.js";
 export * from "./owned-program-pdas.js";
 export * from "./owned-quote-math.js";

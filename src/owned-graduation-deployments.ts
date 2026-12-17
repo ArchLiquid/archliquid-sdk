@@ -1,12 +1,12 @@
 import { ARCHLIQUID_DEVNET_DEPLOYMENT } from "./deployment.js";
-import { decodeOwnedTransactionEvents } from "./owned-program-events.js";
+import { decodeOwnedTransactionEventCoverage } from "./owned-program-events.js";
 import { deriveCurveAddress, derivePoolAddress, derivePoolLpMintAddress } from "./owned-program-pdas.js";
 
 // The event decoder (program IDs and quote mints) and PDA seeds are deployment-specific.
 // Register a new deployment only with its reviewed adapters, not just a new genesis hash.
 export const DEVNET_GRADUATION_READER = Object.freeze({
   deployment: ARCHLIQUID_DEVNET_DEPLOYMENT,
-  decode: decodeOwnedTransactionEvents,
+  decode: decodeOwnedTransactionEventCoverage,
   deriveCurveAddress,
   derivePoolAddress,
   derivePoolLpMintAddress,
