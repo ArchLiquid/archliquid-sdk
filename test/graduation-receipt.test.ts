@@ -8,6 +8,7 @@ import {
 import {
   ARCHLIQUID_DEVNET_DEPLOYMENT as deployment, OWNED_EVENT_DISCRIMINATORS as eventKinds,
   deriveCurveAddress, derivePoolAddress, derivePoolLpMintAddress, readOwnedGraduationReceipt,
+  readOwnedGraduationReceiptForCluster,
 } from "../src/index.js";
 
 // These bytes are synthetic and contain no account, provider or transaction from a live receipt.
@@ -74,6 +75,28 @@ test("mock Devnet provider: requests only finalized public receipt evidence and 
     initialBaseUnits: amount.toString(), initialQuoteUnits: "200", initializationEventIndex: 0, migrationEventIndex: 1,
   });
   assert.equal(JSON.parse(JSON.stringify(result)).receipt.initialBaseUnits, amount.toString());
+});
+
+test("explicit cluster selection never probes or falls back for an unregistered deployment", async () => {
+  const { rpc, calls } = mockRpc();
+  for (const cluster of ["mainnet-beta", "mainnet", "testnet", "DEVNET", "devnet ", "", "constructor", "__proto__"]) {
+    assert.deepEqual(await readOwnedGraduationReceiptForCluster(rpc, cluster, signature), {
+      status: "unavailable", reason: "unsupported_deployment",
+    });
+  }
+  assert.equal(calls.length, 0);
+});
+
+test("explicit Devnet matches the original reader and still checks the provider genesis first", async () => {
+  const selected = mockRpc();
+  const options = { expectedBaseMint: baseMint };
+  assert.deepEqual(await readOwnedGraduationReceiptForCluster(selected.rpc, "devnet", signature, options),
+    await readOwnedGraduationReceipt(mockRpc().rpc, signature, options));
+  assert.deepEqual(selected.calls.map(call => call.method), ["getGenesisHash", "getTransaction"]);
+  const wrong = mockRpc(response(), "wrong");
+  assert.deepEqual(await readOwnedGraduationReceiptForCluster(wrong.rpc, "devnet", signature),
+    { status: "unavailable", reason: "wrong_cluster" });
+  assert.deepEqual(wrong.calls.map(call => call.method), ["getGenesisHash"]);
 });
 
 test("accepts legacy metadata and checks optional caller binding after canonical evidence", async () => {
