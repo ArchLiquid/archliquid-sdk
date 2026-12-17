@@ -283,6 +283,28 @@ for indexing, with explicit reorganization/finality handling. Decoder acceptance
 does not prove supplied strings came from the chain. The public event decoder
 covers Curve/Swap events; locker event decoding is not included.
 
+## Inspect a Devnet graduation receipt
+
+Use the dependency-injected `readOwnedGraduationReceipt(rpc, signature, { expectedBaseMint })` when an agent needs to tell a launch operator whether one supplied **Solana Devnet** transaction graduated an ArchCurve into its canonical ArchSwap pool. For a known public Devnet signature, the source checkout includes an opt-in example:
+
+```sh
+node --import tsx examples/graduation-receipt.ts --devnet <transaction-signature> [expected-base-mint]
+```
+
+The reader checks the supported cluster genesis, requests one transaction at
+`finalized` commitment, matches the returned first signature and requires
+exactly one successful, ordered, consistent migration and pool initialization
+pair. It independently derives the expected curve, pool and LP mint addresses.
+It returns exact base-unit strings, the observed slot and decoder event indices.
+`not_graduation` means a complete, decoded result did not contain either event;
+missing history, partial evidence and unsupported transaction versions are
+`unavailable`, not proof a launch did not graduate. Only legacy and v0 are
+supported. The evidence label `rpc-reported-finalized` names the trust boundary.
+A trusted response is required; this is not independent verification of consensus,
+bytecode, liquidity balances, custody, lock state or a token replacement.
+The example does not find candidate transactions, sign, submit or store anything.
+The deterministic tests use synthetic RPC data, not live transaction evidence.
+
 ## Serialize data without creating authorization
 
 `serializeOwnedQuote` emits version 1 JSON with bigint values represented as

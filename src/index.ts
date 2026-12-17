@@ -14,3 +14,4 @@ export * from "./owned-program-events.js";
 export * from "./owned-program-instructions.js";
 export * from "./owned-program-pdas.js";
 export * from "./owned-quote-math.js";
+export * from "./owned-graduation-receipt.js";
