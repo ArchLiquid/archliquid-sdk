@@ -157,6 +157,38 @@ test("valid logs without either event are not graduation; missing, duplicate, re
   }
 });
 
+test("unknown committed Curve or Swap emissions prevent both positive and negative graduation claims", async () => {
+  const unknown = "Program data: " + Buffer.alloc(8, 254).toString("base64");
+  for (const program of [curveProgram, swapProgram]) {
+    const other = ["Program " + program + " invoke [1]", unknown, "Program " + program + " success"];
+    for (const logs of [other, [...other, ...valid()], [...valid(), ...other]]) {
+      assert.deepEqual(await readOwnedGraduationReceipt(mockRpc(response(logs)).rpc, signature),
+        { status: "unavailable", reason: "incomplete_evidence" });
+    }
+  }
+});
+
+test("receipt coverage ignores foreign events and rolls back unknown emissions from a failed subtree", async () => {
+  const unknown = "Program data: " + Buffer.alloc(8, 254).toString("base64");
+  const foreign = ["Program " + creator + " invoke [1]", unknown, "Program " + creator + " success"];
+  const rolledBack = [
+    "Program " + creator + " invoke [1]", "Program " + curveProgram + " invoke [2]",
+    "Program " + swapProgram + " invoke [3]", unknown, "Program " + swapProgram + " success",
+    "Program " + curveProgram + " failed: custom program error: 0x1", "Program " + creator + " success",
+  ];
+  const prefix = [...foreign, ...rolledBack];
+  assert.deepEqual(await readOwnedGraduationReceipt(mockRpc(response(prefix)).rpc, signature),
+    { status: "not_graduation" });
+  assert.deepEqual(await readOwnedGraduationReceipt(mockRpc(response([...prefix, ...valid()])).rpc, signature),
+    await readOwnedGraduationReceipt(mockRpc().rpc, signature));
+
+  // A later rollback must not erase a previous successful unknown emission.
+  const committed = ["Program " + curveProgram + " invoke [1]", unknown, "Program " + curveProgram + " success"];
+  const { rpc } = mockRpc(response([...committed, ...prefix, ...valid()]));
+  assert.deepEqual(await readOwnedGraduationReceiptForCluster(rpc, "devnet", signature),
+    { status: "unavailable", reason: "incomplete_evidence" });
+});
+
 test("cancellation and timeout are distinguished and never return a successful receipt", async () => {
   const before = mockRpc();
   assert.deepEqual(await readOwnedGraduationReceipt(before.rpc, signature, { abortSignal: AbortSignal.abort() }),

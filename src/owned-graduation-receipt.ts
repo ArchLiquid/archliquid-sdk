@@ -144,7 +144,8 @@ async function inspectGraduationReceipt(
   }
 
   try {
-    const events = reader.decode({ err: tx.meta.err, logMessages: tx.meta.logMessages });
+    const { events, hasUnknownOwnedEvent } = reader.decode({ err: tx.meta.err, logMessages: tx.meta.logMessages });
+    if (hasUnknownOwnedEvent) return unavailable("incomplete_evidence");
     const migrations = events.filter(event => event.kind === "CurveMigrated");
     const initializations = events.filter(event => event.kind === "CanonicalPoolInitialized");
     if (migrations.length === 0 && initializations.length === 0) return { status: "not_graduation" };

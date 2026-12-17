@@ -374,11 +374,12 @@ function programName(value: string): OwnedProgramName | null {
   return null;
 }
 
-function decodeEvents(logMessages: readonly string[], committedOnly: boolean): readonly OwnedProgramEvent[] {
+function decodeEvents(logMessages: readonly string[], committedOnly: boolean) {
   if (!Array.isArray(logMessages)) throw new Error("Transaction log messages are unavailable");
   if (logMessages.length > MAX_LOG_MESSAGES) throw new Error("Transaction log count exceeds the owned-event cap");
-  const invocationStack: { program: string; firstEvent: number }[] = [];
+  const invocationStack: { program: string; firstEvent: number; unknownAtEntry: boolean }[] = [];
   const events: OwnedProgramEvent[] = [];
+  let hasUnknownOwnedEvent = false;
   let totalLogChars = 0;
   let emittedEventCount = 0;
   for (const message of logMessages) {
@@ -397,7 +398,7 @@ function decodeEvents(logMessages: readonly string[], committedOnly: boolean): r
       }
       const invokedProgram = invoke[1];
       if (!invokedProgram) throw new Error("Program log invocation is invalid");
-      invocationStack.push({ program: invokedProgram, firstEvent: events.length });
+      invocationStack.push({ program: invokedProgram, firstEvent: events.length, unknownAtEntry: hasUnknownOwnedEvent });
       continue;
     }
     const exit = /^Program ([1-9A-HJ-NP-Za-km-z]{32,44}) (success|failed: .+)$/.exec(message);
@@ -408,7 +409,10 @@ function decodeEvents(logMessages: readonly string[], committedOnly: boolean): r
       const exited = invocationStack.pop()!;
       // Conservatively omit all emissions from a failed invocation subtree.
       // Successful parent emissions outside it remain eligible for indexing.
-      if (committedOnly && exit[2] !== "success") events.splice(exited.firstEvent);
+      if (committedOnly && exit[2] !== "success") {
+        events.splice(exited.firstEvent);
+        hasUnknownOwnedEvent = exited.unknownAtEntry;
+      }
       continue;
     }
     if (!message.startsWith("Program data: ")) continue;
@@ -432,20 +436,23 @@ function decodeEvents(logMessages: readonly string[], committedOnly: boolean): r
     const decoded = activeProgram === "archCurve"
       ? decodeCurveEvent(bytes, events.length)
       : decodeSwapEvent(bytes, events.length);
-    if (!decoded) continue;
+    if (!decoded) {
+      hasUnknownOwnedEvent = true;
+      continue;
+    }
     events.push(decoded);
     emittedEventCount += 1;
     if (emittedEventCount > MAX_EVENTS_PER_TRANSACTION) throw new Error("Transaction exceeds the owned-event cap");
   }
   if (invocationStack.length !== 0) throw new Error("Program log invocation stack is incomplete");
-  return Object.freeze(events);
+  return { events: Object.freeze(events), hasUnknownOwnedEvent };
 }
 
 /** Decode raw emissions for diagnostics, including events from failed invocations.
  * Do not use this result as evidence that transaction state changes committed.
  */
 export function decodeOwnedProgramEvents(logMessages: readonly string[]): readonly OwnedProgramEvent[] {
-  return decodeEvents(logMessages, false);
+  return decodeEvents(logMessages, false).events;
 }
 
 export type OwnedTransactionEventSource = Readonly<{
@@ -459,6 +466,11 @@ export type OwnedTransactionEventSource = Readonly<{
  * Successful events are returned in log order with contiguous event indices.
  */
 export function decodeOwnedTransactionEvents(transaction: OwnedTransactionEventSource): readonly OwnedProgramEvent[] {
+  return decodeOwnedTransactionEventCoverage(transaction).events;
+}
+
+// Internal: a receipt requires complete coverage, while indexers may skip unknown event kinds.
+export function decodeOwnedTransactionEventCoverage(transaction: OwnedTransactionEventSource) {
   if (transaction === null || typeof transaction !== "object" || transaction.err !== null) {
     throw new Error("Committed owned events require an explicitly successful transaction");
   }
