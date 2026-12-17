@@ -295,6 +295,14 @@ node examples/graduation-receipt.mjs --devnet <transaction-signature> [expected-
 node node_modules/@archliquid/sdk/examples/graduation-receipt.mjs --devnet <transaction-signature> [expected-base-mint]
 ```
 
+If your application selects a network, use
+`readOwnedGraduationReceiptForCluster(rpc, cluster, signature, options)`.
+Only the exact name `devnet` has a reviewed reader. An unregistered cluster,
+including `mainnet-beta`, returns `unavailable` with reason `unsupported_deployment`
+before any RPC request. A registered cluster with a mismatched RPC genesis
+returns `wrong_cluster` before the transaction is read. The original reader
+and CLI remain Devnet-only.
+
 The reader checks the supported cluster genesis, requests one transaction at
 `finalized` commitment, matches the returned first signature and requires
 exactly one successful, ordered, consistent migration and pool initialization

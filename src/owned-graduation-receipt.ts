@@ -1,10 +1,9 @@
 import {
   address, signature, type Address, type GetGenesisHashApi, type GetTransactionApi, type Rpc,
 } from "@solana/kit";
-import { ARCHLIQUID_DEVNET_DEPLOYMENT as deployment } from "./deployment.js";
+import { DEVNET_GRADUATION_READER, graduationReaderForCluster } from "./owned-graduation-deployments.js";
 import { OwnedSdkError } from "./errors.js";
-import { assertCanonicalMigrationEventPair, decodeOwnedTransactionEvents } from "./owned-program-events.js";
-import { deriveCurveAddress, derivePoolAddress, derivePoolLpMintAddress } from "./owned-program-pdas.js";
+import { assertCanonicalMigrationEventPair } from "./owned-program-events.js";
 
 const MAX_SLOT = (1n << 64n) - 1n;
 
@@ -68,6 +67,28 @@ export async function readOwnedGraduationReceipt(
   transactionId: string,
   options: OwnedGraduationReceiptOptions = {},
 ): Promise<OwnedGraduationReceiptResult> {
+  return inspectGraduationReceipt(DEVNET_GRADUATION_READER, rpc, transactionId, options);
+}
+
+/** Select an SDK-reviewed deployment by exact cluster name. No fallback, probing or caller-supplied program IDs. */
+export async function readOwnedGraduationReceiptForCluster(
+  rpc: Rpc<GetGenesisHashApi & GetTransactionApi>,
+  cluster: string,
+  transactionId: string,
+  options: OwnedGraduationReceiptOptions = {},
+): Promise<OwnedGraduationReceiptResult | Readonly<{ status: "unavailable"; reason: "unsupported_deployment" }>> {
+  const reader = graduationReaderForCluster(cluster);
+  if (!reader) return { status: "unavailable", reason: "unsupported_deployment" };
+  return inspectGraduationReceipt(reader, rpc, transactionId, options);
+}
+
+async function inspectGraduationReceipt(
+  reader: NonNullable<ReturnType<typeof graduationReaderForCluster>>,
+  rpc: Rpc<GetGenesisHashApi & GetTransactionApi>,
+  transactionId: string,
+  options: OwnedGraduationReceiptOptions,
+): Promise<OwnedGraduationReceiptResult> {
+  const { deployment, deriveCurveAddress, derivePoolAddress, derivePoolLpMintAddress } = reader;
   const { timeoutMs = 10_000, abortSignal, expectedBaseMint } = options;
   if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 30_000) {
     throw new OwnedSdkError("invalid_input", "Graduation receipt timeout must be 1 to 30000 ms");
@@ -97,7 +118,7 @@ export async function readOwnedGraduationReceipt(
     tx = await withinSignal(rpc.getTransaction(id, {
       commitment: "finalized",
       encoding: "json",
-      maxSupportedTransactionVersion: 0,
+      maxSupportedTransactionVersion: reader.maxSupportedTransactionVersion,
     }).send({ abortSignal: signal }), signal);
     if (signal.aborted) return interruption();
   } catch {
@@ -106,9 +127,7 @@ export async function readOwnedGraduationReceipt(
 
   if (tx === null) return unavailable("not_found_at_finality");
   if (!tx || typeof tx !== "object") return unavailable("invalid_evidence");
-  // Kit's lossless response pipeline can represent the numeric version as bigint.
-  const version: unknown = tx.version;
-  if (version !== "legacy" && version !== 0 && version !== 0n) {
+  if (!reader.acceptsVersion(tx.version)) {
     return unavailable("unsupported_transaction_version");
   }
   if (typeof tx.slot !== "bigint" || tx.slot < 0n || tx.slot > MAX_SLOT ||
@@ -125,7 +144,7 @@ export async function readOwnedGraduationReceipt(
   }
 
   try {
-    const events = decodeOwnedTransactionEvents({ err: tx.meta.err, logMessages: tx.meta.logMessages });
+    const events = reader.decode({ err: tx.meta.err, logMessages: tx.meta.logMessages });
     const migrations = events.filter(event => event.kind === "CurveMigrated");
     const initializations = events.filter(event => event.kind === "CanonicalPoolInitialized");
     if (migrations.length === 0 && initializations.length === 0) return { status: "not_graduation" };
