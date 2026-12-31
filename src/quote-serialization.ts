@@ -93,9 +93,11 @@ function freezePlainData(value: unknown): void {
 /** Versioned bigint encoding. Serialization does not authenticate RPC state or quote economics. */
 export function serializeOwnedQuote(quote: SerializableOwnedQuote): string {
   try {
-    const safeQuote = plainData(quote, false, { values: 0, stringBytes: 0 }) as SerializableOwnedQuote;
-    assertOwnedMarketQuoteValidEnvelope(safeQuote);
-    const serialized = JSON.stringify({ version: 1, quote: safeQuote }, (_key, value: unknown) =>
+    const safeDocument = plainData({ version: 1, quote }, false, { values: 0, stringBytes: 0 }) as {
+      version: 1; quote: SerializableOwnedQuote;
+    };
+    assertOwnedMarketQuoteValidEnvelope(safeDocument.quote);
+    const serialized = JSON.stringify(safeDocument, (_key, value: unknown) =>
       typeof value === "bigint" ? { $bigint: value.toString() } : value);
     if (utf8.encode(serialized).length > MAX_SERIALIZED_QUOTE_BYTES) throw new Error("Quote exceeds serialization limit");
     return serialized;

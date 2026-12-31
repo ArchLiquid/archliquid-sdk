@@ -78,6 +78,25 @@ test("deserialization rejects hostile bigint tags, versions, envelopes and non-f
   assert.throws(() => serializeOwnedQuote({ ...quote(), expiresAtUnixMs: NaN }), invalidSerialization);
 });
 
+test("writer and reader count the complete versioned document at the same limits", () => {
+  const wide = (length: number) => Array.from({ length }, () => 0);
+  const nested = (depth: number) => {
+    let result: unknown = 0;
+    for (let i = 0; i < depth; i += 1) result = [result];
+    return result;
+  };
+  // The versioned fixture has 13 values including the result array, which starts at depth 2.
+  for (const result of [wide(4_083), nested(62)]) {
+    const serialized = serializeOwnedQuote(generic(result));
+    assert.equal(serialized, document(result));
+    assert.deepEqual(deserializeOwnedQuote(serialized), generic(result));
+  }
+  for (const result of [wide(4_084), wide(4_085), nested(63)]) {
+    assert.throws(() => serializeOwnedQuote(generic(result)), invalidSerialization);
+    assert.throws(() => deserializeOwnedQuote(document(result)), invalidSerialization);
+  }
+});
+
 test("size, depth and value count caps bound serialization and revival", () => {
   const cyclic: Record<string, unknown> = {}; cyclic.self = cyclic;
   let deep: unknown = null;
